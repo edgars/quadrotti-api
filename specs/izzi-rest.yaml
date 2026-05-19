@@ -1,0 +1,417 @@
+openapi: 3.0.3
+info:
+  title: API Gestão de Beneficiários (IZII)
+  description: |
+    Versão reformulada e aderente ao padrão REST/CRUD para gerenciamento do ciclo de vida de beneficiários em operadoras de saúde.
+    
+    ### Autenticação e Contexto
+    Todas as operações mutáveis de escrita esperam os headers globais de controle para auditoria e roteamento:
+    * `X-CNPJ-Provedor`: CNPJ da Operadora destino.
+    * `X-Origem`: Identificador do sistema de origem (`0` para padrão, `1` para RPA).
+  version: 2.0.0
+servers:
+  - url: https://api.izii.com.br/v2
+    description: Sandbox / Homologação REST
+
+paths:
+  /beneficiarios:
+    post:
+      summary: Criar um novo Beneficiário (Inclusão)
+      description: Registra um novo beneficiário (Titular ou Dependente) no sistema.
+      operationId: incluirBeneficiario
+      parameters:
+        - $ref: '#/components/parameters/X-CNPJ-Provedor'
+        - $ref: '#/components/parameters/X-Origem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeneficiarioInclusao'
+      responses:
+        '201':
+          description: Beneficiário criado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaSucesso'
+        '400':
+          description: Erro nos dados enviados.
+
+    get:
+      summary: Consultar / Listar Beneficiários
+      description: Retorna uma lista de beneficiários com base nos filtros passados via query parameters.
+      operationId: listarBeneficiarios
+      parameters:
+        - name: cpf
+          in: query
+          required: false
+          schema:
+            type: string
+          description: CPF do beneficiário principal para busca.
+        - name: apolice
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Número da apólice associada.
+        - name: cia
+          in: query
+          required: false
+          schema:
+            type: string
+          example: "BRADESCO"
+        - name: subfatura
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: dataMovimentacaoApolice
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: pagina
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: quantidadePorPagina
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Consulta realizada com sucesso.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paginaAtual:
+                    type: integer
+                  totalRegistros:
+                    type: integer
+                  dados:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BeneficiarioCompleto'
+
+  /beneficiarios/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: "Identificador único do beneficiário (ex: CPF ou Matrícula da Empresa)."
+        schema:
+          type: string
+    
+    put:
+      summary: Atualizar dados do Beneficiário (Alteração)
+      description: Substitui/Atualiza integralmente os dados cadastrais, de endereço ou contato do beneficiário existente.
+      operationId: atualizarBeneficiario
+      parameters:
+        - $ref: '#/components/parameters/X-CNPJ-Provedor'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeneficiarioAlteracao'
+      responses:
+        '200':
+          description: Cadastro atualizado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RespostaSucesso'
+
+    delete:
+      summary: Remover / Cancelar Beneficiário (Exclusão)
+      description: Remove o beneficiário do plano ativo passando os motivos de exclusão regulamentados no body.
+      operationId: excluirBeneficiario
+      parameters:
+        - $ref: '#/components/parameters/X-CNPJ-Provedor'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - motivoExclusao
+                - dataExclusao
+              properties:
+                motivoExclusao:
+                  type: string
+                  description: "Código ANS de exclusão (ex: 06 = Demissão)."
+                  enum: ["01", "02", "03", "04", "05", "06", "07", "99"]
+                dataExclusao:
+                  type: string
+                  format: date-time
+                flagContributario:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Beneficiário excluído/cancelado com sucesso.
+
+  /beneficiarios/{id}/plano:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Mudar Plano do Beneficiário (Troca de Plano)
+      description: Atualização parcial de recurso focada especificamente na mudança de plano/produto e vigências.
+      operationId: trocarPlanoBeneficiario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - produto
+              properties:
+                indLayoutOrigem:
+                  type: string
+                codFamilia:
+                  type: string
+                produto:
+                  $ref: '#/components/schemas/Produto'
+      responses:
+        '200':
+          description: Plano alterado com sucesso.
+
+  /beneficiarios/{id}/reativacao:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Reativar Beneficiário
+      description: Operação de execução/ação REST (Sub-recurso de ação) para restabelecer o vínculo de um beneficiário cancelado.
+      operationId: reativarBeneficiario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - dataReativacao
+                - produto
+              properties:
+                codTipoRegistro:
+                  type: string
+                  example: "01"
+                dataReativacao:
+                  type: string
+                  format: date-time
+                produto:
+                  type: object
+                  properties:
+                    contrato:
+                      type: string
+                    subContrato:
+                      type: string
+                    codigo:
+                      type: string
+                    dataInicioContrato:
+                      type: string
+                      format: date-time
+      responses:
+        '200':
+          description: Beneficiário reativado com sucesso.
+
+components:
+  securitySchemes:
+    BasicAuth:
+      type: http
+      scheme: basic
+      description: Insira o login e senha fornecidos para autenticação na operadora.
+
+  parameters:
+    X-CNPJ-Provedor:
+      name: X-CNPJ-Provedor
+      in: header
+      required: true
+      schema:
+        type: string
+      description: CNPJ da operadora alvo do processamento.
+    X-Origem:
+      name: X-Origem
+      in: header
+      required: false
+      schema:
+        type: integer
+        enum: [0, 1]
+        default: 0
+      description: Origem da transação (0 = Sistema Cliente/Protheus, 1 = RPA).
+
+  schemas:
+    RespostaSucesso:
+      type: object
+      properties:
+        sucesso:
+          type: boolean
+          example: true
+        mensagem:
+          type: string
+          example: "Operação executada com sucesso."
+        guidProcessamento:
+          type: string
+          format: uuid
+
+    Endereco:
+      type: object
+      properties:
+        cep:
+          type: string
+        logradouro:
+          type: string
+        numero:
+          type: string
+        complemento:
+          type: string
+          nullable: true
+        bairro:
+          type: string
+        municipio:
+          type: string
+        codMunicipio:
+          type: string
+        uf:
+          type: string
+          maxLength: 2
+
+    Contato:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        dddCelular:
+          type: string
+        celular:
+          type: string
+
+    Produto:
+      type: object
+      properties:
+        contrato:
+          type: string
+        subContrato:
+          type: string
+        codigo:
+          type: string
+          description: "Código identificador do plano (ex: PLANO-ENF-01)."
+        dataInicioContrato:
+          type: string
+          format: date-time
+        motivoAlteracao:
+          type: string
+          nullable: true
+
+    Apolice:
+      type: object
+      properties:
+        cia:
+          type: string
+        numero:
+          type: string
+        subfatura:
+          type: string
+
+    # Objeto unificado com todos os dados mutáveis da Inclusão
+    BeneficiarioInclusao:
+      type: object
+      required:
+        - nome
+        - cpf
+        - dataNascimento
+        - sexo
+        - grauParentesco
+      properties:
+        nome:
+          type: string
+        nomeAbreviado:
+          type: string
+        cpf:
+          type: string
+        dataNascimento:
+          type: string
+          format: date-time
+        grauParentesco:
+          type: string
+          description: "0=Titular, 1=Cônjuge, 2=Filho(a)"
+          enum: ["0", "1", "2"]
+        sexo:
+          type: string
+          enum: [M, F]
+        nomeMae:
+          type: string
+        rg:
+          type: string
+        orgaoEmissor:
+          type: string
+        dataExpedicaoRg:
+          type: string
+          format: date-time
+        matriculaFuncionario:
+          type: string
+        endereco:
+          $ref: '#/components/schemas/Endereco'
+        contato:
+          $ref: '#/components/schemas/Contato'
+        produto:
+          $ref: '#/components/schemas/Produto'
+        apolice:
+          $ref: '#/components/schemas/Apolice'
+        tipoProduto:
+          type: string
+          enum: [SAUDE, ODONTO]
+
+    # Estrutura de payload adaptada para modificações (PUT)
+    BeneficiarioAlteracao:
+      type: object
+      properties:
+        nome:
+          type: string
+        nomeAbreviado:
+          type: string
+        estadoCivil:
+          type: string
+        cargo:
+          type: string
+        situacaoEmpresa:
+          type: string
+          enum: [ATIVA, INATIVA]
+        endereco:
+          $ref: '#/components/schemas/Endereco'
+        contato:
+          $ref: '#/components/schemas/Contato'
+
+    # Modelo completo retornado em consultas GET
+    BeneficiarioCompleto:
+      allOf:
+        - $ref: '#/components/schemas/BeneficiarioInclusao'
+        - type: object
+          properties:
+            matriculaOperadora:
+              type: string
+            situacaoEmpresa:
+              type: string
+            bloqueioInadimplencia:
+              type: boolean
+security:
+  - BasicAuth: []

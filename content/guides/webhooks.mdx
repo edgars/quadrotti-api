@@ -1,0 +1,35 @@
+---
+title: Webhooks
+description: Receba eventos assíncronos com entregas confiáveis e idempotência.
+order: 3
+---
+
+## Por que webhooks?
+
+Operações cadastrais e de orquestração podem levar tempo. Webhooks notificam seu sistema quando um processamento termina, falha ou exige ação.
+
+## Contrato básico
+
+1. Registre uma URL HTTPS pública
+2. Valide assinaturas (HMAC ou JWT, conforme documentação da API)
+3. Responda `2xx` em até **10 segundos**
+4. Implemente **idempotência** usando o `eventId` do payload
+
+## Exemplo de payload
+
+```json
+{
+  "eventId": "evt_01HXYZ",
+  "type": "beneficiario.movimentacao.concluida",
+  "timestamp": "2026-05-19T14:22:00Z",
+  "data": { "guidFilaDeIntegracao": "f0e9d8c7-b6a5-4321-fedc-ba9876543210" }
+}
+```
+
+## Retries
+
+Em falha de entrega (timeout ou status não-2xx), os eventos são reenviados com backoff exponencial. Seu endpoint deve tolerar duplicatas.
+
+## Teste local
+
+Use ferramentas como `ngrok` ou `smee.io` para expor um túnel HTTPS e validar handlers antes do deploy.

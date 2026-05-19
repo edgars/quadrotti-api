@@ -1,0 +1,44 @@
+---
+title: Getting Started
+description: Primeiros passos para integrar com as APIs do portal em minutos.
+order: 1
+---
+
+## Bem-vindo
+
+Este portal combina **documentação narrativa**, **referência OpenAPI** e um **playground interativo** para acelerar suas integrações.
+
+### Pré-requisitos
+
+- Conta ativa e credenciais de API (sandbox ou produção)
+- `curl` ou SDK HTTP de sua preferência
+- Familiaridade básica com REST e JSON
+
+### Fluxo recomendado
+
+```mermaid
+flowchart LR
+  A[Vitrine / Home] --> B[Referência API]
+  B --> C[Try It Out]
+  C --> D[Resposta JSON]
+  B --> E[Guias MDX]
+```
+
+1. Escolha a API na vitrine ou no seletor superior
+2. Navegue pelos endpoints na sidebar (agrupados por tags)
+3. Leia parâmetros e schemas na coluna central
+4. Use **Try It Out** na coluna direita para testar via proxy seguro
+
+### Base URL
+
+Cada spec OpenAPI define servidores em `servers`. No playground você pode sobrescrever a base URL para apontar ao ambiente desejado.
+
+```bash
+export API_BASE_URL="https://api.sandbox.exemplo.com"
+export API_TOKEN="seu-token"
+```
+
+### Próximos passos
+
+- [Autenticação](/docs/authentication) — Bearer tokens e boas práticas
+- [Webhooks](/docs/webhooks) — Eventos assíncronos e retries

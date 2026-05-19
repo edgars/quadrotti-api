@@ -1,0 +1,32 @@
+---
+title: Autenticação
+description: Como autenticar requests com Bearer tokens e headers seguros.
+order: 2
+---
+
+## Visão geral
+
+As APIs expostas neste portal utilizam autenticação via **Bearer Token** no header `Authorization`, salvo indicação contrária na spec OpenAPI.
+
+```http
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+Accept: application/json
+```
+
+## Sandbox vs produção
+
+| Ambiente   | Uso                          |
+| ---------- | ---------------------------- |
+| Sandbox    | Desenvolvimento e testes     |
+| Produção   | Tráfego real e dados reais   |
+
+> Nunca commite tokens em repositórios. Use variáveis de ambiente ou secret managers.
+
+## No Playground
+
+O console persiste o Bearer token no `localStorage` do navegador (por `apiId`), apenas para facilitar testes locais. Em produção, implemente refresh e rotação de credenciais no seu backend.
+
+## Erros comuns
+
+- **401 Unauthorized** — token ausente, expirado ou escopo insuficiente
+- **403 Forbidden** — host não permitido no proxy (verifique `allowedHosts` na configuração da API)
